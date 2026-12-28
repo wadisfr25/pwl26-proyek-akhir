@@ -1,0 +1,93 @@
+// SiPinjam — 6 tabel, 1 relasi banyak-ke-banyak (peminjaman <-> alat lewat detail_peminjaman)
+// URL database diatur di prisma.config.js (Prisma 7), bukan di file ini.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model User {
+  id         Int          @id @default(autoincrement())
+  nama       String       @db.VarChar(100)
+  email      String       @unique @db.VarChar(100)
+  nim        String?      @unique @db.VarChar(20)
+  password   String       @db.VarChar(255)
+  role       String       @default("mahasiswa") @db.VarChar(20)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  peminjaman Peminjaman[] @relation("Peminjam")
+  diproses   Peminjaman[] @relation("Pemroses")
+
+  @@map("users")
+}
+
+model Laboratorium {
+  id     Int    @id @default(autoincrement())
+  nama   String @unique @db.VarChar(100)
+  lokasi String @db.VarChar(150)
+  alat   Alat[]
+
+  @@map("laboratorium")
+}
+
+model Kategori {
+  id   Int    @id @default(autoincrement())
+  nama String @unique @db.VarChar(50)
+  alat Alat[]
+
+  @@map("kategori")
+}
+
+model Alat {
+  id             Int                @id @default(autoincrement())
+  kode           String             @unique @db.VarChar(20)
+  nama           String             @db.VarChar(100)
+  deskripsi      String?            @db.Text
+  stokTotal      Int
+  stokTersedia   Int
+  kondisi        String             @default("baik") @db.VarChar(20)
+  kategoriId     Int
+  laboratoriumId Int
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  kategori       Kategori           @relation(fields: [kategoriId], references: [id])
+  laboratorium   Laboratorium       @relation(fields: [laboratoriumId], references: [id])
+  detail         DetailPeminjaman[]
+
+  @@map("alat")
+}
+
+model Peminjaman {
+  id                    Int                @id @default(autoincrement())
+  peminjamId            Int
+  diprosesOlehId        Int?
+  keperluan             String             @db.VarChar(255)
+  tanggalPinjam         DateTime           @db.Date
+  tanggalRencanaKembali DateTime           @db.Date
+  tanggalDikembalikan   DateTime?
+  status                String             @default("MENUNGGU") @db.VarChar(20)
+  catatanLaboran        String?            @db.VarChar(255)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  peminjam              User               @relation("Peminjam", fields: [peminjamId], references: [id])
+  diprosesOleh          User?              @relation("Pemroses", fields: [diprosesOlehId], references: [id])
+  detail                DetailPeminjaman[]
+
+  @@index([status])
+  @@map("peminjaman")
+}
+
+model DetailPeminjaman {
+  peminjamanId Int
+  alatId       Int
+  jumlah       Int
+  peminjaman   Peminjaman @relation(fields: [peminjamanId], references: [id], onDelete: Cascade)
+  alat         Alat       @relation(fields: [alatId], references: [id])
+
+  @@id([peminjamanId, alatId])
+  @@map("detail_peminjaman")
+}

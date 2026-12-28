@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Nilai di bawah hanya untuk database sementara di runner CI, bukan rahasia produksi.
+env:
+  DATABASE_URL: mysql://root:root@127.0.0.1:3306/sipinjam
+  JWT_SECRET: rahasia-khusus-ci-bukan-untuk-produksi-0123456789abcdef
+  CORS_ORIGIN: http://localhost:5173
+  VITE_API_URL: http://localhost:3000
+
+jobs:
+  backend:
+    name: Tes backend (node:test)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: sipinjam
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Audit dependensi produksi
+        run: npm audit --omit=dev --audit-level=high
+      - name: Migrasi database
+        run: npm run migrate
+      - name: Tes skema, keamanan, dan transaksi peminjaman
+        run: npm test
+
+  e2e:
+    name: Tes end-to-end (Playwright)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: sipinjam
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Siapkan backend dan data demo
+        working-directory: backend
+        run: |
+          npm ci
+          npm run migrate
+          npm run seed
+      - name: Pasang dan build front end
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+      - name: Jalankan Playwright (ajukan -> setujui -> kembalikan)
+        working-directory: frontend
+        run: npm run test:e2e
+      - name: Simpan jejak jika gagal
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hasil-playwright
+          path: frontend/test-results
+          retention-days: 7
