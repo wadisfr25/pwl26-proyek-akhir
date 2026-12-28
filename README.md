@@ -13,8 +13,8 @@ alat berubah otomatis di dalam satu transaksi database.
 
 ## Link aplikasi
 
-- Front end: 
-- REST API: 
+- Front end: https://pwl26-proyek-akhir-one.vercel.app/login
+- REST API: https://zippy-bravery-production-e1aeb58b.up.railway.app
 - Dokumentasi API: [API.md](API.md)
 - Kebijakan keamanan: [SECURITY.md](SECURITY.md)
 - Laporan: [docs/](docs/)
